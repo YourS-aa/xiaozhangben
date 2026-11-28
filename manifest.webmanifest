@@ -1,0 +1,9 @@
+{
+  "name": "小账本·个人财务",
+  "short_name": "小账本",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f3f5f7",
+  "theme_color": "#182a3a",
+  "lang": "zh-CN"
+}
