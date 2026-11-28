@@ -65,7 +65,7 @@ progress{width:100%;height:8px}
 <label class="small">支付宝截图<input id="alipayShot" type="file" accept="image/*"></label>
 <label class="small">微信截图<input id="wechatShot" type="file" accept="image/*"></label>
 </div>
-<div class="actions" style="margin-top:10px"><button id="ocrBtn" type="button" onclick="runScreenshotOCR()">识别今天的账单</button><button class="danger" type="button" onclick="clearPendingScreenshotRows()">清理错误识别记录</button></div>
+<div class="actions" style="margin-top:10px"><button id="ocrBtn" type="button" onclick="runScreenshotOCR()">识别收支与交易对象</button><button class="danger" type="button" onclick="clearPendingScreenshotRows()">清理错误识别记录</button></div>
 <div id="ocrStatus" class="small" style="margin-top:9px" aria-live="polite"></div>
 </div>
 
@@ -102,18 +102,18 @@ function classify(s,dir){s=(s||'').toLowerCase();if(/餐|饭|咖啡|奶茶|外�
 function parseCSV(text){let rows=[],row=[],v='',q=false;for(let i=0;i<text.length;i++){let c=text[i];if(c=='"'&&q&&text[i+1]=='"'){v+='"';i++}else if(c=='"')q=!q;else if(c==','&&!q){row.push(v);v=''}else if((c=='\n'||c=='\r')&&!q){if(c=='\r'&&text[i+1]=='\n')i++;row.push(v);if(row.some(x=>x.trim()))rows.push(row);row=[];v=''}else v+=c}row.push(v);if(row.some(x=>x.trim()))rows.push(row);return rows}
 function normHeader(h){return (h||'').replace(/\s/g,'').replace(/[（）()]/g,'').toLowerCase()}
 function findCol(headers,keys){return headers.findIndex(h=>keys.some(k=>normHeader(h).includes(normHeader(k))))}
-function importCSV(file){let reader=new FileReader();reader.onload=()=>{try{let raw=String(reader.result).replace(/^\ufeff/,'');let rows=parseCSV(raw);let hi=rows.findIndex(r=>r.some(x=>/交易时间|创建时间|金额|收支类型|收\/支/.test(x)));if(hi<0)hi=0;let h=rows[hi];let ti=findCol(h,['交易时间','创建时间','支付时间','时间']);let ai=findCol(h,['金额','金额(元)','订单金额']);let di=findCol(h,['收/支','收支类型','收支']);let si=findCol(h,['商品说明','交易说明','商品名称','备注','交易对方']);let sti=findCol(h,['交易状态','状态']);let added=0,skipped=0;for(let r of rows.slice(hi+1)){let amount=Number(String(r[ai]||'').replace(/[¥￥,\s]/g,''));if(!isFinite(amount)||amount<=0)continue;let desc=(si>=0?r[si]:'')||'导入交易';let direction=(di>=0?r[di]:'').trim();let status=sti>=0?r[sti]:'';if(/失败|关闭|取消/.test(status))continue;let type=/收入|收/.test(direction)?'income':/支出|付/.test(direction)?'expense':(/退款/.test(desc)?'income':'expense');let date=(ti>=0?r[ti]:'');let platform=/微信|财付通/.test(raw.slice(0,1000))?'微信':'支付宝';let key=[platform,date,amount,desc].join('|');if(db.tx.some(t=>t.key===key)){skipped++;continue}db.tx.push({id:Date.now()+Math.random(),key,date:date||new Date().toISOString().slice(0,10),desc,amount,type,platform,category:classify(desc,type),confirmed:false,status}) ;added++}save();document.getElementById('importMsg').textContent=`导入 ${added} 笔，疑似重复 ${skipped} 笔已跳过。请检查并确认分类。`;openReview()}catch(e){document.getElementById('importMsg').textContent='读取失败：请确认是支付宝或微信导出的 CSV 文件。'}};reader.readAsText(file,'UTF-8')}
+function importCSV(file){let reader=new FileReader();reader.onload=()=>{try{let raw=String(reader.result).replace(/^\ufeff/,'');let rows=parseCSV(raw);let hi=rows.findIndex(r=>r.some(x=>/交易时间|创建时间|金额|收支类型|收\/支/.test(x)));if(hi<0)hi=0;let h=rows[hi];let ti=findCol(h,['交易时间','创建时间','支付时间','时间']);let ai=findCol(h,['金额','金额(元)','订单金额']);let di=findCol(h,['收/支','收支类型','收支']);let si=findCol(h,['商品说明','交易说明','商品名称','备注','交易对方']);let sti=findCol(h,['交易状态','状态']);let added=0,skipped=0;for(let r of rows.slice(hi+1)){let amount=Number(String(r[ai]||'').replace(/[¥￥,\s]/g,''));if(!isFinite(amount)||amount<=0)continue;let desc=(si>=0?r[si]:'')||'导入交易';let direction=(di>=0?r[di]:'').trim();let status=sti>=0?r[sti]:'';if(/失败|关闭|取消/.test(status))continue;let type=/收入|收/.test(direction)?'income':/支出|付/.test(direction)?'expense':(/退款/.test(desc)?'income':'expense');let date=(ti>=0?r[ti]:'');let platform=/微信|财付通/.test(raw.slice(0,1000))?'微信':'支付宝';let key=[platform,date,amount,desc].join('|');if(db.tx.some(t=>t.key===key)){skipped++;continue}const party=extractCounterparty(desc,type);db.tx.push({id:Date.now()+Math.random(),key,date:date||new Date().toISOString().slice(0,10),desc,counterparty:party.name,counterpartyRole:party.role,amount,type,platform,category:classify(desc,type),confirmed:false,status}) ;added++}save();document.getElementById('importMsg').textContent=`导入 ${added} 笔，疑似重复 ${skipped} 笔已跳过。请检查并确认分类。`;openReview()}catch(e){document.getElementById('importMsg').textContent='读取失败：请确认是支付宝或微信导出的 CSV 文件。'}};reader.readAsText(file,'UTF-8')}
 document.getElementById('csvFile').addEventListener('change',e=>{if(e.target.files[0])importCSV(e.target.files[0])});
 function sum(arr,type){return arr.filter(t=>!type||t.type===type).reduce((s,t)=>s+t.amount,0)}
 function render(){let now=new Date(),m=db.tx.filter(t=>t.confirmed&&new Date(t.date)>=monthStart());let inc=sum(m,'income'),exp=sum(m,'expense');document.getElementById('mIncome').textContent=money(inc);document.getElementById('mExpense').textContent=money(exp);document.getElementById('mNet').textContent=money(inc-exp);let p=db.tx.filter(t=>!t.confirmed).length;document.getElementById('pendingCount').textContent=p;document.getElementById('footerPending').textContent=p;
 let recent=[...db.tx].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,5);document.getElementById('recent').innerHTML=recent.length?recent.map(txHTML).join(''):'<div class="empty">还没有流水，先导入一份账单吧。</div>';
 let cats={};m.filter(t=>t.type==='expense').forEach(t=>cats[t.category]=(cats[t.category]||0)+t.amount);document.getElementById('categorySummary').innerHTML=Object.keys(cats).length?Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k}　${money(v)}　(${exp?Math.round(v/exp*100):0}%)`).join('<br>'):'暂无数据';
 renderTransactions();renderReport();document.getElementById('remindTime').value=db.settings.time;document.getElementById('reportDay').value=db.settings.day}
-function txHTML(t){return `<div class="row"><div><div class="txname">${esc(t.desc)}</div><div class="small">${esc(t.date)} · ${t.platform} · ${t.category}${t.confirmed?'':' · 待确认'}</div></div><div class="money ${t.type==='income'?'income':'expense'}">${t.type==='income'?'+':'−'}${money(t.amount)}</div></div>`}
+function txHTML(t){let party=t.counterparty||t.desc;return `<div class="row"><div style="min-width:0"><div class="txname">${esc(party)}</div><div class="small">${esc(t.counterpartyRole||'交易对象')} · ${esc(t.date)} · ${t.platform} · ${t.category}${t.confirmed?'':' · 待确认'}</div>${t.desc&&t.desc!==party?`<div class="small">交易摘要：${esc(t.desc)}</div>`:''}</div><div class="money ${t.type==='income'?'income':'expense'}">${t.type==='income'?'+':'−'}${money(t.amount)}</div></div>`}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function renderTransactions(){let type=document.getElementById('filterType').value,plat=document.getElementById('filterPlatform').value;let a=[...db.tx].filter(t=>(type==='all'||t.type===type)&&(plat==='all'||t.platform===plat)).sort((a,b)=>new Date(b.date)-new Date(a.date));document.getElementById('txList').innerHTML=a.length?a.map(t=>`<div class="row"><div style="min-width:0;flex:1"><div class="txname">${esc(t.desc)}</div><div class="small">${esc(t.date)} · ${t.platform} · ${t.category}</div><div class="actions" style="margin-top:7px"><button class="secondary" onclick="editTx(${t.id})">分类/编辑</button><button class="danger" onclick="deleteTx(${t.id})">删除</button></div></div><div class="money ${t.type==='income'?'income':'expense'}">${t.type==='income'?'+':'−'}${money(t.amount)}</div></div>`).join(''):'<div class="empty">没有符合条件的流水</div>'}
-function editTx(id){let t=db.tx.find(x=>x.id===id);if(!t)return;document.getElementById('modalRoot').innerHTML=`<div class="modalback" onclick="if(event.target===this)closeModal()"><div class="modal"><h2>确认这笔交易</h2><p>${esc(t.desc)} · ${money(t.amount)}</p><label class="small">收支类型<select id="editType"><option value="expense" ${t.type==='expense'?'selected':''}>支出</option><option value="income" ${t.type==='income'?'selected':''}>收入</option></select></label><label class="small">分类<select id="editCat">${CATS.map(c=>`<option ${c===t.category?'selected':''}>${c}</option>`).join('')}</select></label><div class="actions" style="margin-top:15px"><button onclick="applyEdit(${id})">保存并确认</button><button class="secondary" onclick="closeModal()">取消</button></div></div></div>`}
-function applyEdit(id){let t=db.tx.find(x=>x.id===id);t.type=document.getElementById('editType').value;t.category=document.getElementById('editCat').value;t.confirmed=true;closeModal();save()}
+function renderTransactions(){let type=document.getElementById('filterType').value,plat=document.getElementById('filterPlatform').value;let a=[...db.tx].filter(t=>(type==='all'||t.type===type)&&(plat==='all'||t.platform===plat)).sort((a,b)=>new Date(b.date)-new Date(a.date));document.getElementById('txList').innerHTML=a.length?a.map(t=>{let party=t.counterparty||t.desc;return `<div class="row"><div style="min-width:0;flex:1"><div class="txname">${esc(party)}</div><div class="small">${esc(t.counterpartyRole||'交易对象')} · ${esc(t.date)} · ${t.platform} · ${t.category}</div>${t.desc&&t.desc!==party?`<div class="small">交易摘要：${esc(t.desc)}</div>`:''}<div class="actions" style="margin-top:7px"><button class="secondary" onclick="editTx(${t.id})">分类/编辑</button><button class="danger" onclick="deleteTx(${t.id})">删除</button></div></div><div class="money ${t.type==='income'?'income':'expense'}">${t.type==='income'?'+':'−'}${money(t.amount)}</div></div>`}).join(''):'<div class="empty">没有符合条件的流水</div>'}
+function editTx(id){let t=db.tx.find(x=>x.id===id);if(!t)return;document.getElementById('modalRoot').innerHTML=`<div class="modalback" onclick="if(event.target===this)closeModal()"><div class="modal"><h2>确认这笔交易</h2><p>${esc(t.desc)} · ${money(t.amount)}</p><label class="small">付款方/收款方或商户名称<input id="editParty" value="${esc(t.counterparty||t.desc)}" placeholder="核对交易对象"></label><label class="small">收支类型<select id="editType"><option value="expense" ${t.type==='expense'?'selected':''}>支出</option><option value="income" ${t.type==='income'?'selected':''}>收入</option></select></label><label class="small">分类<select id="editCat">${CATS.map(c=>`<option ${c===t.category?'selected':''}>${c}</option>`).join('')}</select></label><div class="actions" style="margin-top:15px"><button onclick="applyEdit(${id})">保存并确认</button><button class="secondary" onclick="closeModal()">取消</button></div></div></div>`}
+function applyEdit(id){let t=db.tx.find(x=>x.id===id);t.type=document.getElementById('editType').value;t.counterparty=document.getElementById('editParty').value.trim()||t.desc;t.counterpartyRole=t.type==='income'?'付款方/收入来源':'收款方/商户';t.category=document.getElementById('editCat').value;t.confirmed=true;closeModal();save()}
 function deleteTx(id){if(confirm('确定删除这笔流水？')){db.tx=db.tx.filter(t=>t.id!==id);save()}}
 function openReview(){let pending=db.tx.filter(t=>!t.confirmed);if(!pending.length){document.getElementById('modalRoot').innerHTML=`<div class="modalback" onclick="closeModal()"><div class="modal"><h2>分类已全部确认</h2><button onclick="closeModal()">好的</button></div></div>`;return}let t=pending[0];editTx(t.id)}
 function closeModal(){document.getElementById('modalRoot').innerHTML=''}
@@ -148,18 +148,33 @@ async function loadTesseract(){
 }
 function todayParts(){let d=new Date();return {y:d.getFullYear(),m:d.getMonth()+1,day:d.getDate(),iso:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}}
 function normalizedText(s){return String(s||'').replace(/[\s　]/g,'').replace(/[ＯО]/g,'0').replace(/[lI丨]/g,'1')}
-function isDateText(s){let t=normalizedText(s);return /今天|今日|昨天|昨日|\d{1,2}月\d{1,2}日|\d{1,2}[-/]\d{1,2}|20\d{2}年\d{1,2}月\d{1,2}日/.test(t)}
+function normalizedText(s){
+ return String(s||'')
+   .replace(/[\s　]/g,'')
+   .replace(/[ＯОoO]/g,'0')
+   .replace(/[lI丨]/g,'1')
+   .replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+   .replace(/[．。]/g,'.')
+   .replace(/[－−﹣]/g,'-');
+}
+function isDateText(s){
+ const t=normalizedText(s);
+ return /今天|今日|昨天|昨日/.test(t) ||
+   /(?:20\d{2}年)?\d{1,2}月\d{1,2}日/.test(t) ||
+   /20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}/.test(t) ||
+   /(?:^|[^\d])\d{1,2}[-/.]\d{1,2}(?:[^\d]|$)/.test(t);
+}
 function isTodayText(s){
- let t=normalizedText(s),d=todayParts();
+ const t=normalizedText(s),d=todayParts();
  if(/今天|今日/.test(t))return true;
  let full=t.match(/20\d{2}年(\d{1,2})月(\d{1,2})日/);
  if(full)return Number(full[1])===d.m&&Number(full[2])===d.day;
- let m=t.match(/(\d{1,2})月(\d{1,2})日/);
- if(m)return Number(m[1])===d.m&&Number(m[2])===d.day;
- let md=t.match(/(?:^|[^\d])(\d{1,2})[-/](\d{1,2})(?:[^\d]|$)/);
- if(md)return Number(md[1])===d.m&&Number(md[2])===d.day;
- let iso=t.match(/20\d{2}[-/](\d{1,2})[-/](\d{1,2})/);
+ let cn=t.match(/(?:20\d{2}年)?(\d{1,2})月(\d{1,2})日/);
+ if(cn)return Number(cn[1])===d.m&&Number(cn[2])===d.day;
+ let iso=t.match(/20\d{2}[-/.](\d{1,2})[-/.](\d{1,2})/);
  if(iso)return Number(iso[1])===d.m&&Number(iso[2])===d.day;
+ let md=t.match(/(?:^|[^\d])(\d{1,2})[-/.](\d{1,2})(?:[^\d]|$)/);
+ if(md)return Number(md[1])===d.m&&Number(md[2])===d.day;
  return false;
 }
 function guessCategory(desc,type){
@@ -176,15 +191,22 @@ function guessCategory(desc,type){
  return type==='income'?'其他':'其他';
 }
 function parseAmountLine(text){
- let raw=String(text||'').replace(/,/g,'').replace(/[－−﹣]/g,'-').replace(/[＋]/g,'+').trim();
- // Require cents and prefer a money value at the end of an OCR line; this avoids dates and phone-like numbers.
- let m=raw.match(/([+-]?\s*[¥￥]?\s*\d{1,7}\.\d{2})\s*$/);
+ let raw=String(text||'')
+   .replace(/,/g,'')
+   .replace(/[－−﹣–—]/g,'-')
+   .replace(/[＋﹢]/g,'+')
+   .replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+   .trim();
+ // Require an explicit + or - and a decimal amount. This avoids mistaking
+ // dates, times, account numbers or unrelated digits for a transaction.
+ const m=raw.match(/([+-]\s*[¥￥]?\s*\d{1,7}(?:\.\d{1,2})?)\s*$/);
  if(!m)return null;
- let token=m[1].replace(/[¥￥\s]/g,'');
- let sign=token.startsWith('+')?'income':token.startsWith('-')?'expense':null;
- let amount=Number(token.replace(/^[+-]/,''));
+ const token=m[1].replace(/[¥￥\s]/g,'');
+ const type=token.startsWith('+')?'income':'expense';
+ const amount=Number(token.slice(1));
  if(!Number.isFinite(amount)||amount<=0)return null;
- return {amount,type:sign||'expense',signed:!!sign};
+ const prefixText=raw.slice(0,m.index).trim().replace(/[|｜:：\-—]+$/,'').trim();
+ return {amount,type,signed:true,prefixText};
 }
 function getLineBox(line,index,width,height){
  let b=line.bbox||{};
@@ -195,14 +217,56 @@ function getLineBox(line,index,width,height){
  return {text:String(line.text||'').trim(),x0,x1,y0,y1,cx:(x0+x1)/2,cy:(y0+y1)/2};
 }
 function parseTime(text){let m=String(text||'').match(/([01]?\d|2[0-3])\s*[:：]\s*([0-5]\d)/);return m?`${String(Number(m[1])).padStart(2,'0')}:${m[2]}`:''}
+function cleanCounterpartyName(value){
+ let text=String(value||'').trim();
+ text=text.replace(/[.…]{2,}$/,'').replace(/…+$/,'').trim();
+ // Remove visible transaction descriptors, but retain the party/merchant.
+ text=text.replace(/(?:转账|转帐)\s*[-—]?\s*来自\s*/,'');
+ text=text.replace(/(?:群收款|群付款)\s*[-—]?\s*(?:转给|付给|给)\s*/,'');
+ text=text.replace(/(?:转账|转帐)\s*[-—]?\s*(?:转给|付给|给|向|至)\s*/,'');
+ text=text.replace(/(?:收款|入账)\s*[-—]?\s*来自\s*/,'');
+ text=text.replace(/20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}.*$/,'').trim();
+ text=text.replace(/\d{1,2}月\d{1,2}日.*$/,'').trim();
+ text=text.replace(/\s+\d{1,2}:\d{2}.*$/,'').trim();
+ text=text.replace(/[_\s]*(?:缴费|网费充值|充值|扫码支付|付款|支付|消费|外卖订单|订单).*$/,'').trim();
+ text=text.replace(/[，,;；:：\-—·]+$/,'').trim();
+ return text;
+}
 function descFromLine(line){
  let text=String(line.text||'').trim();
- if(!text||parseAmountLine(text)||isDateText(text)||parseTime(text))return '';
- if(/^(支出|收入|转账|退款|订单|筛选交易|查找交易|收支统计|账单|全部|今天|昨日|昨天|本月)/.test(text))return '';
- // Drop short category labels when a merchant line is available.
+ const parsed=parseAmountLine(text);
+ if(parsed&&parsed.prefixText)text=parsed.prefixText;
+ // Ignore date/time and category text as noise, but don't extract or store them.
+ text=text.replace(/[.…]{2,}$/,'').replace(/…+$/,'').trim();
+ text=text.replace(/20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}.*$/,'').trim();
+ text=text.replace(/\d{1,2}月\d{1,2}日.*$/,'').trim();
+ text=text.replace(/\s+\d{1,2}[:：]\d{2}.*$/,'').trim();
+ if(!text)return '';
+ if(/^(支出|收入|转账明细|退款明细|订单|筛选交易|查找交易|收支统计|账单|全部|今天|今日|昨日|昨天|本月)/.test(text))return '';
  if(/^(餐饮美食|交通出行|日用百货|教育培训|购物|餐饮|交通|娱乐|其他)$/.test(text))return '';
+ if(/^\d+(\.\d+)?$/.test(text))return '';
  return text.length>=2?text:'';
 }
+
+function extractCounterparty(label,type){
+ let raw=String(label||'').trim().replace(/\s+/g,' ');
+ const original=raw;
+ const isIncome=type==='income';
+ const patterns=isIncome
+   ? [/^(?:转账|转帐)\s*[-—]?\s*来自\s*(.+)$/i,/^(?:收款|入账)\s*[-—]?\s*来自\s*(.+)$/i]
+   : [/^(?:群收款|群付款)\s*[-—]?\s*(?:转给|付给|给)\s*(.+)$/i,/^(?:转账|转帐)\s*[-—]?\s*(?:转给|付给|给|向|至)\s*(.+)$/i];
+ for(const re of patterns){
+   const m=raw.match(re);
+   if(m){raw=m[1].trim();break;}
+ }
+ // Transfer descriptions often append a note after the other party's name.
+ if(/^(?:转账|转帐|群收款|群付款|收款|入账)/.test(original)){
+   raw=raw.split(/\s+/)[0];
+ }
+ const name=cleanCounterpartyName(raw)||'交易对象待核对';
+ return {name,role:isIncome?'付款方':'收款方/商户'};
+}
+
 async function imageDimensions(file){
  if(window.createImageBitmap){try{const bmp=await createImageBitmap(file);const d={width:bmp.width,height:bmp.height};bmp.close&&bmp.close();return d}catch(e){}}
  return await new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const d={width:img.naturalWidth||img.width,height:img.naturalHeight||img.height};URL.revokeObjectURL(url);resolve(d)};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('无法读取截图尺寸'))};img.src=url});
@@ -281,51 +345,48 @@ async function ocrOne(file,platform,worker){
    const lines=dedupeOCRLines(allLines.sort((a,b)=>a.cy-b.cy),width);
    // The top navigation/header occupies a roughly fixed screen area. Do not use
    // a percentage of the entire long screenshot, or the first transactions vanish.
-   const headerCutoff=Math.min(height*0.245,width*0.52);
+   const headerCutoff=Math.min(height*0.245,width*0.62);
    const amounts=lines.map((l,i)=>({...l,parsed:parseAmountLine(l.text),originalIndex:i}))
-     .filter(l=>l.parsed&&l.cy>=headerCutoff&&l.x0>=width*0.48)
+     .filter(l=>l.parsed&&l.cy>=headerCutoff&&(l.x0>=width*0.46||l.x1>=width*0.80))
      .sort((a,b)=>a.cy-b.cy);
 
    const found=[];
-   const rowGap=Math.max(42,width*0.075);
+   // The user uploads screenshots containing only today's transactions.
+   // We intentionally do not recognize dates, time, or category text.
+   // Each visible signed amount anchors one transaction row.
    for(let i=0;i<amounts.length;i++){
      const a=amounts[i];
+     const prevY=i>0?amounts[i-1].cy:headerCutoff;
      const nextY=i<amounts.length-1?amounts[i+1].cy:height+1;
+     const rowTop=i===0?Math.max(headerCutoff,a.cy-(nextY-a.cy)*0.48):(prevY+a.cy)/2;
+     const rowBottom=i===amounts.length-1?Math.min(height,a.cy+(a.cy-prevY)*0.78):(a.cy+nextY)/2;
+     const rowLines=lines.filter(l=>l.cy>=rowTop&&l.cy<rowBottom);
 
-     const merchantCandidates=lines
-       .filter(l=>l!==a&&l.x0<width*0.70&&Math.abs(l.cy-a.cy)<=Math.max(36,width*0.075))
-       .map(l=>({...l,desc:descFromLine(l)}))
-       .filter(l=>l.desc)
-       .sort((x,y)=>Math.abs(x.cy-a.cy)-Math.abs(y.cy-a.cy));
-     let desc=merchantCandidates.length?merchantCandidates[0].desc:'';
-
-     const dateCandidates=lines
-       .filter(l=>isDateText(l.text)&&l.cy>=a.cy-rowGap&&l.cy<nextY-rowGap*0.25)
-       .sort((x,y)=>Math.abs(x.cy-(a.cy+width*0.055))-Math.abs(y.cy-(a.cy+width*0.055)));
-     const dateLine=dateCandidates[0];
-     if(!dateLine||!isTodayText(dateLine.text))continue;
-
-     if(!desc){
-       const fallback=lines
-         .filter(l=>l.x0<width*0.72&&l.cy>=a.cy-rowGap&&l.cy<dateLine.cy&&l.cy<nextY)
-         .map(l=>({...l,desc:descFromLine(l)}))
-         .filter(l=>l.desc)
-         .sort((x,y)=>Math.abs(x.cy-a.cy)-Math.abs(y.cy-a.cy));
-       desc=fallback.length?fallback[0].desc:'';
+     const candidates=[];
+     // Some OCR engines combine the left-side name and right-side amount.
+     if(a.parsed.prefixText){
+       const sameLineName=descFromLine({text:a.parsed.prefixText});
+       if(sameLineName)candidates.push({name:sameLineName,cy:a.cy-1});
      }
-     if(!desc)desc=platform+'交易（商户待核对）';
+     // Otherwise, the payer/payee name is a separate text line to the left.
+     rowLines
+       .filter(l=>l!==a&&l.x0<width*0.80)
+       .map(l=>({name:descFromLine(l),cy:l.cy}))
+       .filter(x=>x.name)
+       .forEach(x=>candidates.push(x));
 
-     let time=parseTime(dateLine.text);
-     if(!time){
-       const nearby=lines
-         .filter(l=>l.cy>=dateLine.cy-rowGap&&l.cy<=dateLine.cy+rowGap)
-         .map(l=>parseTime(l.text)).find(Boolean);
-       if(nearby)time=nearby;
-     }
-     let type=a.parsed.type;
-     if(!a.parsed.signed&&/转账.?来自|收款|收到|入账|退款/.test(desc))type='income';
+     candidates.sort((x,y)=>Math.abs(x.cy-a.cy)-Math.abs(y.cy-a.cy));
+     const rawName=candidates.length?candidates[0].name:'';
+     const party=extractCounterparty(rawName,a.parsed.type);
 
-     found.push({desc,amount:a.parsed.amount,type,time,platform,ocrY:Math.round(a.cy)});
+     found.push({
+       type:a.parsed.type,
+       amount:a.parsed.amount,
+       counterparty:party.name,
+       counterpartyRole:party.role,
+       platform,
+       ocrY:Math.round(a.cy)
+     });
    }
 
    // Remove duplicate OCR hits from overlapping tile areas. Keep two genuinely
@@ -333,8 +394,8 @@ async function ocrOne(file,platform,worker){
    const unique=[];
    for(const item of found){
      const duplicate=unique.some(old=>
-       old.desc===item.desc&&old.amount===item.amount&&old.type===item.type&&
-       old.time===item.time&&Math.abs(old.ocrY-item.ocrY)<Math.max(36,width*0.06)
+       old.counterparty===item.counterparty&&old.amount===item.amount&&old.type===item.type&&
+       Math.abs(old.ocrY-item.ocrY)<Math.max(36,width*0.06)
      );
      if(!duplicate)unique.push(item);
    }
@@ -375,18 +436,20 @@ async function runScreenshotOCR(){
    const all=[...alipayRows,...wechatRows];
    const today=todayParts().iso;let added=0;
    for(const x of all){
-     const date=today+(x.time?'T'+x.time:'');
-     const key=['截图',x.platform,date,x.amount,x.desc].join('|');
+     const date=today;
+     const key=['截图',x.platform,date,x.type,x.amount,x.counterparty||''].join('|');
      if(db.tx.some(t=>t.key===key))continue;
-     db.tx.push({id:Date.now()+Math.random(),key,date,desc:x.desc,amount:x.amount,type:x.type,platform:x.platform,category:guessCategory(x.desc,x.type),confirmed:false,source:'screenshot'});
+     const desc=x.counterparty||'交易对象待核对';db.tx.push({id:Date.now()+Math.random(),key,date,desc,counterparty:desc,counterpartyRole:x.counterpartyRole|| (x.type==='income'?'付款方':'收款方/商户'),amount:x.amount,type:x.type,platform:x.platform,category:guessCategory(desc,x.type),confirmed:false,source:'screenshot'});
      added++;
    }
    save();
    document.getElementById('ocrStatus').textContent=
-     `识别完成：支付宝 ${alipayRows.length} 笔，微信 ${wechatRows.length} 笔；新增 ${added} 笔待核对记录。长截图已自动分段处理，请逐笔核对金额、商户和收支方向。`;
+     `识别完成：支付宝 ${alipayRows.length} 笔，微信 ${wechatRows.length} 笔；新增 ${added} 笔待核对记录。识别内容只有收/支方向、金额和付款方/收款方名称；分类建议由交易对象名称辅助生成，请逐笔核对。`;
    if(added)openReview();
-   if(!all.length)
-     document.getElementById('ocrStatus').textContent='没有识别到符合“今天”日期的交易。请确认截图包含商户、金额和日期；长截图可以直接上传，不需要手动裁剪。';
+   if(!all.length){
+     document.getElementById('ocrStatus').textContent=
+       '没有识别到带正负号的金额。请确认截图右侧的 +/− 和金额完整、清晰可见。';
+   }
  }catch(e){
    document.getElementById('ocrStatus').textContent='识别失败：'+(e.message||'未知错误')+'。请检查网络，或使用账单 CSV 导入。';
  }finally{
