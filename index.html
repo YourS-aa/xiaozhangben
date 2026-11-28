@@ -65,7 +65,7 @@ progress{width:100%;height:8px}
 <label class="small">支付宝截图<input id="alipayShot" type="file" accept="image/*"></label>
 <label class="small">微信截图<input id="wechatShot" type="file" accept="image/*"></label>
 </div>
-<div class="actions" style="margin-top:10px"><button id="ocrBtn" type="button" onclick="runScreenshotOCR()">识别今天的账单</button></div>
+<div class="actions" style="margin-top:10px"><button id="ocrBtn" type="button" onclick="runScreenshotOCR()">识别今天的账单</button><button class="danger" type="button" onclick="clearPendingScreenshotRows()">清理错误识别记录</button></div>
 <div id="ocrStatus" class="small" style="margin-top:9px" aria-live="polite"></div>
 </div>
 
@@ -105,7 +105,7 @@ function findCol(headers,keys){return headers.findIndex(h=>keys.some(k=>normHead
 function importCSV(file){let reader=new FileReader();reader.onload=()=>{try{let raw=String(reader.result).replace(/^\ufeff/,'');let rows=parseCSV(raw);let hi=rows.findIndex(r=>r.some(x=>/交易时间|创建时间|金额|收支类型|收\/支/.test(x)));if(hi<0)hi=0;let h=rows[hi];let ti=findCol(h,['交易时间','创建时间','支付时间','时间']);let ai=findCol(h,['金额','金额(元)','订单金额']);let di=findCol(h,['收/支','收支类型','收支']);let si=findCol(h,['商品说明','交易说明','商品名称','备注','交易对方']);let sti=findCol(h,['交易状态','状态']);let added=0,skipped=0;for(let r of rows.slice(hi+1)){let amount=Number(String(r[ai]||'').replace(/[¥￥,\s]/g,''));if(!isFinite(amount)||amount<=0)continue;let desc=(si>=0?r[si]:'')||'导入交易';let direction=(di>=0?r[di]:'').trim();let status=sti>=0?r[sti]:'';if(/失败|关闭|取消/.test(status))continue;let type=/收入|收/.test(direction)?'income':/支出|付/.test(direction)?'expense':(/退款/.test(desc)?'income':'expense');let date=(ti>=0?r[ti]:'');let platform=/微信|财付通/.test(raw.slice(0,1000))?'微信':'支付宝';let key=[platform,date,amount,desc].join('|');if(db.tx.some(t=>t.key===key)){skipped++;continue}db.tx.push({id:Date.now()+Math.random(),key,date:date||new Date().toISOString().slice(0,10),desc,amount,type,platform,category:classify(desc,type),confirmed:false,status}) ;added++}save();document.getElementById('importMsg').textContent=`导入 ${added} 笔，疑似重复 ${skipped} 笔已跳过。请检查并确认分类。`;openReview()}catch(e){document.getElementById('importMsg').textContent='读取失败：请确认是支付宝或微信导出的 CSV 文件。'}};reader.readAsText(file,'UTF-8')}
 document.getElementById('csvFile').addEventListener('change',e=>{if(e.target.files[0])importCSV(e.target.files[0])});
 function sum(arr,type){return arr.filter(t=>!type||t.type===type).reduce((s,t)=>s+t.amount,0)}
-function render(){let now=new Date(),m=db.tx.filter(t=>new Date(t.date)>=monthStart());let inc=sum(m,'income'),exp=sum(m,'expense');document.getElementById('mIncome').textContent=money(inc);document.getElementById('mExpense').textContent=money(exp);document.getElementById('mNet').textContent=money(inc-exp);let p=db.tx.filter(t=>!t.confirmed).length;document.getElementById('pendingCount').textContent=p;document.getElementById('footerPending').textContent=p;
+function render(){let now=new Date(),m=db.tx.filter(t=>t.confirmed&&new Date(t.date)>=monthStart());let inc=sum(m,'income'),exp=sum(m,'expense');document.getElementById('mIncome').textContent=money(inc);document.getElementById('mExpense').textContent=money(exp);document.getElementById('mNet').textContent=money(inc-exp);let p=db.tx.filter(t=>!t.confirmed).length;document.getElementById('pendingCount').textContent=p;document.getElementById('footerPending').textContent=p;
 let recent=[...db.tx].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,5);document.getElementById('recent').innerHTML=recent.length?recent.map(txHTML).join(''):'<div class="empty">还没有流水，先导入一份账单吧。</div>';
 let cats={};m.filter(t=>t.type==='expense').forEach(t=>cats[t.category]=(cats[t.category]||0)+t.amount);document.getElementById('categorySummary').innerHTML=Object.keys(cats).length?Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k}　${money(v)}　(${exp?Math.round(v/exp*100):0}%)`).join('<br>'):'暂无数据';
 renderTransactions();renderReport();document.getElementById('remindTime').value=db.settings.time;document.getElementById('reportDay').value=db.settings.day}
@@ -125,8 +125,8 @@ function renderPie(targetId,entries){let target=document.getElementById(targetId
  shown.forEach(([name,val],idx)=>{let sweep=val/total*Math.PI*2;if(sweep>=Math.PI*2-.00001){paths+=`<circle cx="110" cy="110" r="98" fill="${colors[idx%colors.length]}"/>`;angle+=sweep;return}let end=angle+sweep,x1=110+98*Math.cos(angle),y1=110+98*Math.sin(angle),x2=110+98*Math.cos(end),y2=110+98*Math.sin(end),large=sweep>Math.PI?1:0;paths+=`<path d="M110 110 L${x1.toFixed(3)} ${y1.toFixed(3)} A98 98 0 ${large} 1 ${x2.toFixed(3)} ${y2.toFixed(3)} Z" fill="${colors[idx%colors.length]}" stroke="#fff" stroke-width="1.5"/>`;angle=end});
  let legend=shown.map(([name,val],idx)=>`<div class="pie-item"><span class="pie-dot" style="background:${colors[idx%colors.length]}"></span><span class="pie-name">${esc(name)}</span><span class="pie-value">${money(val)} · ${Math.round(val/total*100)}%</span></div>`).join('');
  target.innerHTML=`<div class="pie-wrap"><svg class="pie-svg" viewBox="0 0 220 220" role="img" aria-label="支出分类饼状图">${paths}<circle cx="110" cy="110" r="48" fill="#fff"/><text x="110" y="105" text-anchor="middle" font-size="11" fill="#718096">总支出</text><text x="110" y="126" text-anchor="middle" font-size="16" font-weight="700" fill="#172635">${money(total)}</text></svg><div class="pie-legend">${legend}</div></div>`}
-function renderReport(){let s=weekStart(),e=new Date(s);e.setDate(e.getDate()+7);let a=db.tx.filter(t=>new Date(t.date)>=s&&new Date(t.date)<e);document.getElementById('weekRange').textContent=`${s.toLocaleDateString()} — ${new Date(e-1).toLocaleDateString()}`;let i=sum(a,'income'),o=sum(a,'expense');document.getElementById('wIncome').textContent=money(i);document.getElementById('wExpense').textContent=money(o);document.getElementById('wNet').textContent=money(i-o);let wc=categoryTotals(a);renderPie('weekPie',wc);document.getElementById('weekCategories').innerHTML=wc.map(([k,v])=>`${esc(k)}：${money(v)}`).join('<br>')||'本周暂无支出数据';
- let ms=monthStart(),me=new Date(ms.getFullYear(),ms.getMonth()+1,1),m=db.tx.filter(t=>new Date(t.date)>=ms&&new Date(t.date)<me);let mi=sum(m,'income'),mo=sum(m,'expense');document.getElementById('monthRange').textContent=`${ms.getFullYear()}年${ms.getMonth()+1}月`;document.getElementById('monthIncome').textContent=money(mi);document.getElementById('monthExpense').textContent=money(mo);document.getElementById('monthNet').textContent=money(mi-mo);let mc=categoryTotals(m);renderPie('monthPie',mc);document.getElementById('monthCategories').innerHTML=mc.map(([k,v])=>`${esc(k)}：${money(v)}`).join('<br>')||'本月暂无支出数据';
+function renderReport(){let s=weekStart(),e=new Date(s);e.setDate(e.getDate()+7);let a=db.tx.filter(t=>t.confirmed&&new Date(t.date)>=s&&new Date(t.date)<e);document.getElementById('weekRange').textContent=`${s.toLocaleDateString()} — ${new Date(e-1).toLocaleDateString()}`;let i=sum(a,'income'),o=sum(a,'expense');document.getElementById('wIncome').textContent=money(i);document.getElementById('wExpense').textContent=money(o);document.getElementById('wNet').textContent=money(i-o);let wc=categoryTotals(a);renderPie('weekPie',wc);document.getElementById('weekCategories').innerHTML=wc.map(([k,v])=>`${esc(k)}：${money(v)}`).join('<br>')||'本周暂无支出数据';
+ let ms=monthStart(),me=new Date(ms.getFullYear(),ms.getMonth()+1,1),m=db.tx.filter(t=>t.confirmed&&new Date(t.date)>=ms&&new Date(t.date)<me);let mi=sum(m,'income'),mo=sum(m,'expense');document.getElementById('monthRange').textContent=`${ms.getFullYear()}年${ms.getMonth()+1}月`;document.getElementById('monthIncome').textContent=money(mi);document.getElementById('monthExpense').textContent=money(mo);document.getElementById('monthNet').textContent=money(mi-mo);let mc=categoryTotals(m);renderPie('monthPie',mc);document.getElementById('monthCategories').innerHTML=mc.map(([k,v])=>`${esc(k)}：${money(v)}`).join('<br>')||'本月暂无支出数据';
  document.getElementById('goalInput').value=db.goal||'';document.getElementById('goalText').textContent=db.goal?`目标：${money(db.goal)}；本月结余：${money(mi-mo)}`:'尚未设置目标'}
 function saveGoal(){db.goal=Number(document.getElementById('goalInput').value)||0;save()}
 function showTab(tab){document.querySelectorAll('section').forEach(s=>s.classList.add('hidden'));document.getElementById(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='transactions')renderTransactions()}
@@ -147,78 +147,254 @@ async function loadTesseract(){
  return window.Tesseract;
 }
 function todayParts(){let d=new Date();return {y:d.getFullYear(),m:d.getMonth()+1,day:d.getDate(),iso:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}}
+function normalizedText(s){return String(s||'').replace(/[\s　]/g,'').replace(/[ＯО]/g,'0').replace(/[lI丨]/g,'1')}
+function isDateText(s){let t=normalizedText(s);return /今天|今日|昨天|昨日|\d{1,2}月\d{1,2}日|\d{1,2}[-/]\d{1,2}|20\d{2}年\d{1,2}月\d{1,2}日/.test(t)}
 function isTodayText(s){
- let t=(s||'').replace(/\s/g,'');let d=todayParts();
+ let t=normalizedText(s),d=todayParts();
  if(/今天|今日/.test(t))return true;
+ let full=t.match(/20\d{2}年(\d{1,2})月(\d{1,2})日/);
+ if(full)return Number(full[1])===d.m&&Number(full[2])===d.day;
  let m=t.match(/(\d{1,2})月(\d{1,2})日/);
  if(m)return Number(m[1])===d.m&&Number(m[2])===d.day;
- let md=t.match(/(\d{1,2})[-/](\d{1,2})/);
+ let md=t.match(/(?:^|[^\d])(\d{1,2})[-/](\d{1,2})(?:[^\d]|$)/);
  if(md)return Number(md[1])===d.m&&Number(md[2])===d.day;
+ let iso=t.match(/20\d{2}[-/](\d{1,2})[-/](\d{1,2})/);
+ if(iso)return Number(iso[1])===d.m&&Number(iso[2])===d.day;
  return false;
 }
 function guessCategory(desc,type){
  let s=(desc||'').toLowerCase();
- if(/麦当劳|肯德基|餐|饭|咖啡|奶茶|外卖|食堂|美团|饿了么|蜜雪|星河早/.test(s))return '餐饮';
+ if(/麦当劳|肯德基|餐|饭|咖啡|奶茶|外卖|食堂|美团|饿了么|蜜雪|星河早|冰城/.test(s))return '餐饮';
  if(/地铁|公交|打车|滴滴|花小猪|交通|火车|高铁|12306|哈啰/.test(s))return '交通';
  if(/书|课程|考试|学习|文具|教材|学校|大学|培训|网费/.test(s))return '学习';
  if(/闲鱼|淘宝|京东|拼多多|购物/.test(s))return '购物';
  if(/电影|游戏|会员|娱乐/.test(s))return '娱乐';
  if(/超市|日用|便利店|洗护/.test(s))return '日用';
  if(/医院|药店|医疗/.test(s))return '医疗';
+ if(/旅行|酒店|机票|景区/.test(s))return '旅行';
  if(/转账/.test(s)&&type==='income')return '其他';
  return type==='income'?'其他':'其他';
 }
-function normalizeAmount(s){
- let m=(s||'').replace(/,/g,'').match(/[+＋\-－]?\s*[¥￥]?\s*(\d{1,6}(?:\.\d{1,2})?)/);
+function parseAmountLine(text){
+ let raw=String(text||'').replace(/,/g,'').replace(/[－−﹣]/g,'-').replace(/[＋]/g,'+').trim();
+ // Require cents and prefer a money value at the end of an OCR line; this avoids dates and phone-like numbers.
+ let m=raw.match(/([+-]?\s*[¥￥]?\s*\d{1,7}\.\d{2})\s*$/);
  if(!m)return null;
- let raw=m[0].replace(/[¥￥\s]/g,'').replace('＋','+').replace('－','-');
- let n=parseFloat(raw.replace(/[+-]/g,''));if(!isFinite(n)||n<=0)return null;
- return {amount:n,type:raw.startsWith('+')?'income':'expense'};
+ let token=m[1].replace(/[¥￥\s]/g,'');
+ let sign=token.startsWith('+')?'income':token.startsWith('-')?'expense':null;
+ let amount=Number(token.replace(/^[+-]/,''));
+ if(!Number.isFinite(amount)||amount<=0)return null;
+ return {amount,type:sign||'expense',signed:!!sign};
 }
-async function ocrOne(file,platform){
- const T=await loadTesseract();
- const result=await T.recognize(file,'chi_sim+eng',{logger:m=>{if(m.status==='recognizing text')document.getElementById('ocrStatus').textContent=`正在识别${platform}截图：${Math.round((m.progress||0)*100)}%`;}});
- const lines=(result.data.lines||[]).map(x=>(x.text||'').trim()).filter(Boolean);
- let found=[];
- for(let i=0;i<lines.length;i++){
-   let amt=normalizeAmount(lines[i]);if(!amt)continue;
-   let context=lines.slice(Math.max(0,i-3),Math.min(lines.length,i+4)).join(' ');
-   if(!isTodayText(context))continue;
-   let desc='';
-   for(let j=i-1;j>=Math.max(0,i-4);j--){
-     let candidate=lines[j];
-     if(!candidate||normalizeAmount(candidate)||/今天|昨日|昨天|\d{1,2}月\d{1,2}日|\d{1,2}:\d{2}|收支统计|账单|筛选交易|查找交易|本月/.test(candidate))continue;
-     if(candidate.length>1){desc=candidate;break}
-   }
-   if(!desc)desc=platform+'交易（请核对）';
-   let time=(context.match(/\d{1,2}:\d{2}/)||[])[0]||'';
-   found.push({desc,amount:amt.amount,type:amt.type,time,platform});
+function getLineBox(line,index,width,height){
+ let b=line.bbox||{};
+ let x0=Number.isFinite(b.x0)?b.x0:(line.words&&line.words[0]&&line.words[0].bbox?line.words[0].bbox.x0:0);
+ let x1=Number.isFinite(b.x1)?b.x1:(line.words&&line.words.length&&line.words[line.words.length-1].bbox?line.words[line.words.length-1].bbox.x1:width);
+ let y0=Number.isFinite(b.y0)?b.y0:((line.words&&line.words[0]&&line.words[0].bbox)?line.words[0].bbox.y0:index*24);
+ let y1=Number.isFinite(b.y1)?b.y1:((line.words&&line.words.length&&line.words[line.words.length-1].bbox)?line.words[line.words.length-1].bbox.y1:y0+24);
+ return {text:String(line.text||'').trim(),x0,x1,y0,y1,cx:(x0+x1)/2,cy:(y0+y1)/2};
+}
+function parseTime(text){let m=String(text||'').match(/([01]?\d|2[0-3])\s*[:：]\s*([0-5]\d)/);return m?`${String(Number(m[1])).padStart(2,'0')}:${m[2]}`:''}
+function descFromLine(line){
+ let text=String(line.text||'').trim();
+ if(!text||parseAmountLine(text)||isDateText(text)||parseTime(text))return '';
+ if(/^(支出|收入|转账|退款|订单|筛选交易|查找交易|收支统计|账单|全部|今天|昨日|昨天|本月)/.test(text))return '';
+ // Drop short category labels when a merchant line is available.
+ if(/^(餐饮美食|交通出行|日用百货|教育培训|购物|餐饮|交通|娱乐|其他)$/.test(text))return '';
+ return text.length>=2?text:'';
+}
+async function imageDimensions(file){
+ if(window.createImageBitmap){try{const bmp=await createImageBitmap(file);const d={width:bmp.width,height:bmp.height};bmp.close&&bmp.close();return d}catch(e){}}
+ return await new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const d={width:img.naturalWidth||img.width,height:img.naturalHeight||img.height};URL.revokeObjectURL(url);resolve(d)};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('无法读取截图尺寸'))};img.src=url});
+}
+
+async function openImageSource(file){
+ if(window.createImageBitmap){
+   try{
+     const bitmap=await createImageBitmap(file);
+     return {source:bitmap,width:bitmap.width,height:bitmap.height,close:()=>bitmap.close&&bitmap.close()};
+   }catch(e){}
  }
- // Collapse OCR duplicates from overlapping OCR lines.
- let seen=new Set();return found.filter(x=>{let k=[x.desc,x.amount,x.type,x.time].join('|');if(seen.has(k))return false;seen.add(k);return true});
+ return await new Promise((resolve,reject)=>{
+   const url=URL.createObjectURL(file),img=new Image();
+   img.onload=()=>resolve({source:img,width:img.naturalWidth||img.width,height:img.naturalHeight||img.height,close:()=>URL.revokeObjectURL(url)});
+   img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('无法读取截图，请换一张清晰图片'))};
+   img.src=url;
+ });
 }
+function dedupeOCRLines(lines,width){
+ const out=[];
+ for(const line of lines){
+   const duplicate=out.some(old=>
+     old.text===line.text &&
+     Math.abs(old.cy-line.cy)<18 &&
+     Math.abs(old.cx-line.cx)<Math.max(24,width*0.035)
+   );
+   if(!duplicate)out.push(line);
+ }
+ return out;
+}
+async function ocrOne(file,platform,worker){
+ const image=await openImageSource(file);
+ try{
+   // Limit processing width for mobile memory, while preserving the image's proportions.
+   const scale=Math.min(1,1600/image.width);
+   const width=Math.max(1,Math.round(image.width*scale));
+   const height=Math.max(1,Math.round(image.height*scale));
+
+   // Long screenshots are split into overlapping vertical tiles. The overlap prevents
+   // a transaction row at a tile boundary from being cut in half.
+   const tileHeight=Math.min(height,Math.min(2400,Math.max(1500,Math.round(width*2.1))));
+   const overlap=Math.min(480,Math.max(240,Math.round(width*0.30)));
+   const step=Math.max(500,tileHeight-overlap);
+   const starts=[];
+   for(let y=0;y<height;y+=step){
+     starts.push(y);
+     if(y+tileHeight>=height)break;
+   }
+   const allLines=[];
+   for(let part=0;part<starts.length;part++){
+     const startY=starts[part];
+     const partHeight=Math.min(tileHeight,height-startY);
+     const canvas=document.createElement('canvas');
+     canvas.width=width;canvas.height=partHeight;
+     const ctx=canvas.getContext('2d',{willReadFrequently:false});
+     if(!ctx)throw new Error('浏览器无法处理截图画布');
+     const sourceY=startY/scale;
+     const sourceHeight=partHeight/scale;
+     ctx.drawImage(image.source,0,sourceY,image.width,Math.min(sourceHeight,image.height-sourceY),0,0,width,partHeight);
+
+     document.getElementById('ocrStatus').textContent=
+       `正在识别${platform}长截图：第 ${part+1}/${starts.length} 段…`;
+
+     const result=worker
+       ? await worker.recognize(canvas)
+       : await window.Tesseract.recognize(canvas,'chi_sim+eng');
+     const localLines=(result.data.lines||[]).map((l,i)=>{
+       const box=getLineBox(l,i,width,partHeight);
+       return {...box,y0:box.y0+startY,y1:box.y1+startY,cy:box.cy+startY};
+     }).filter(l=>l.text);
+     allLines.push(...localLines);
+     canvas.width=canvas.height=1; // release tile backing memory promptly
+   }
+
+   const lines=dedupeOCRLines(allLines.sort((a,b)=>a.cy-b.cy),width);
+   // The top navigation/header occupies a roughly fixed screen area. Do not use
+   // a percentage of the entire long screenshot, or the first transactions vanish.
+   const headerCutoff=Math.min(height*0.245,width*0.52);
+   const amounts=lines.map((l,i)=>({...l,parsed:parseAmountLine(l.text),originalIndex:i}))
+     .filter(l=>l.parsed&&l.cy>=headerCutoff&&l.x0>=width*0.48)
+     .sort((a,b)=>a.cy-b.cy);
+
+   const found=[];
+   const rowGap=Math.max(42,width*0.075);
+   for(let i=0;i<amounts.length;i++){
+     const a=amounts[i];
+     const nextY=i<amounts.length-1?amounts[i+1].cy:height+1;
+
+     const merchantCandidates=lines
+       .filter(l=>l!==a&&l.x0<width*0.70&&Math.abs(l.cy-a.cy)<=Math.max(36,width*0.075))
+       .map(l=>({...l,desc:descFromLine(l)}))
+       .filter(l=>l.desc)
+       .sort((x,y)=>Math.abs(x.cy-a.cy)-Math.abs(y.cy-a.cy));
+     let desc=merchantCandidates.length?merchantCandidates[0].desc:'';
+
+     const dateCandidates=lines
+       .filter(l=>isDateText(l.text)&&l.cy>=a.cy-rowGap&&l.cy<nextY-rowGap*0.25)
+       .sort((x,y)=>Math.abs(x.cy-(a.cy+width*0.055))-Math.abs(y.cy-(a.cy+width*0.055)));
+     const dateLine=dateCandidates[0];
+     if(!dateLine||!isTodayText(dateLine.text))continue;
+
+     if(!desc){
+       const fallback=lines
+         .filter(l=>l.x0<width*0.72&&l.cy>=a.cy-rowGap&&l.cy<dateLine.cy&&l.cy<nextY)
+         .map(l=>({...l,desc:descFromLine(l)}))
+         .filter(l=>l.desc)
+         .sort((x,y)=>Math.abs(x.cy-a.cy)-Math.abs(y.cy-a.cy));
+       desc=fallback.length?fallback[0].desc:'';
+     }
+     if(!desc)desc=platform+'交易（商户待核对）';
+
+     let time=parseTime(dateLine.text);
+     if(!time){
+       const nearby=lines
+         .filter(l=>l.cy>=dateLine.cy-rowGap&&l.cy<=dateLine.cy+rowGap)
+         .map(l=>parseTime(l.text)).find(Boolean);
+       if(nearby)time=nearby;
+     }
+     let type=a.parsed.type;
+     if(!a.parsed.signed&&/转账.?来自|收款|收到|入账|退款/.test(desc))type='income';
+
+     found.push({desc,amount:a.parsed.amount,type,time,platform,ocrY:Math.round(a.cy)});
+   }
+
+   // Remove duplicate OCR hits from overlapping tile areas. Keep two genuinely
+   // separate purchases when their rows occur at different vertical positions.
+   const unique=[];
+   for(const item of found){
+     const duplicate=unique.some(old=>
+       old.desc===item.desc&&old.amount===item.amount&&old.type===item.type&&
+       old.time===item.time&&Math.abs(old.ocrY-item.ocrY)<Math.max(36,width*0.06)
+     );
+     if(!duplicate)unique.push(item);
+   }
+   return unique;
+ }finally{
+   image.close&&image.close();
+ }
+}
+
+function clearPendingScreenshotRows(){
+ const rows=db.tx.filter(t=>t.source==='screenshot'&&!t.confirmed);
+ if(!rows.length){alert('没有待清理的截图识别记录。已确认的记录不会被此操作删除。');return}
+ if(confirm(`将删除 ${rows.length} 笔尚未确认的截图识别记录，不影响 CSV 导入和已确认账目。确定继续吗？`)){
+   db.tx=db.tx.filter(t=>!(t.source==='screenshot'&&!t.confirmed));save();
+   document.getElementById('ocrStatus').textContent=`已清理 ${rows.length} 笔未确认截图记录。`;
+ }
+}
+
 async function runScreenshotOCR(){
  const a=document.getElementById('alipayShot').files[0],w=document.getElementById('wechatShot').files[0];
  if(!a&&!w){document.getElementById('ocrStatus').textContent='请至少选择一张支付宝或微信账单截图。';return}
  const btn=document.getElementById('ocrBtn');btn.disabled=true;
+ let worker=null;
  try{
-   let all=[];
-   if(a)all.push(...await ocrOne(a,'支付宝'));
-   if(w)all.push(...await ocrOne(w,'微信'));
+   const T=await loadTesseract();
+   document.getElementById('ocrStatus').textContent='正在初始化中文识别引擎…';
+   if(T.createWorker){
+     worker=await T.createWorker('chi_sim+eng',1,{
+       logger:m=>{
+         if(m.status==='loading language traineddata')
+           document.getElementById('ocrStatus').textContent='正在下载/加载中文识别模型…';
+       }
+     });
+   }
+   let alipayRows=[],wechatRows=[];
+   if(a)alipayRows=await ocrOne(a,'支付宝',worker);
+   if(w)wechatRows=await ocrOne(w,'微信',worker);
+   const all=[...alipayRows,...wechatRows];
    const today=todayParts().iso;let added=0;
    for(const x of all){
-     let date=today+(x.time?'T'+x.time: '');
-     let key=['截图',x.platform,date,x.amount,x.desc].join('|');
+     const date=today+(x.time?'T'+x.time:'');
+     const key=['截图',x.platform,date,x.amount,x.desc].join('|');
      if(db.tx.some(t=>t.key===key))continue;
      db.tx.push({id:Date.now()+Math.random(),key,date,desc:x.desc,amount:x.amount,type:x.type,platform:x.platform,category:guessCategory(x.desc,x.type),confirmed:false,source:'screenshot'});
      added++;
    }
    save();
-   document.getElementById('ocrStatus').textContent=`识别完成：今天识别到 ${all.length} 条候选记录，新增 ${added} 条。请逐笔核对商户、金额和分类；OCR 可能误读或漏读。`;
+   document.getElementById('ocrStatus').textContent=
+     `识别完成：支付宝 ${alipayRows.length} 笔，微信 ${wechatRows.length} 笔；新增 ${added} 笔待核对记录。长截图已自动分段处理，请逐笔核对金额、商户和收支方向。`;
    if(added)openReview();
- }catch(e){document.getElementById('ocrStatus').textContent='识别失败：'+(e.message||'未知错误')+'。也可以使用账单 CSV 导入。'}
- finally{btn.disabled=false}
+   if(!all.length)
+     document.getElementById('ocrStatus').textContent='没有识别到符合“今天”日期的交易。请确认截图包含商户、金额和日期；长截图可以直接上传，不需要手动裁剪。';
+ }catch(e){
+   document.getElementById('ocrStatus').textContent='识别失败：'+(e.message||'未知错误')+'。请检查网络，或使用账单 CSV 导入。';
+ }finally{
+   if(worker){try{await worker.terminate()}catch(e){}}
+   btn.disabled=false;
+ }
 }
+
 
 render();setInterval(tick,15000);
 </script></body></html>
