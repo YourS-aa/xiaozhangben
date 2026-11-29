@@ -71,8 +71,8 @@ progress{width:100%;height:8px}
 
 <div class="card">
 <h2 style="margin-top:0">导入账单</h2>
-<div class="small" style="line-height:1.6;margin-bottom:10px">支持从支付宝、微信支付导出的 CSV 文件。选择文件后会自动识别常见字段；导入后可逐笔确认分类。重复流水会尽量按平台、时间、金额和摘要去重。</div>
-<input type="file" id="csvFile" accept=".csv,.txt">
+<div class="small" style="line-height:1.6;margin-bottom:10px">支持微信 Excel（.xlsx）和支付宝 CSV（.csv）。账单可包含近一个月或连续几个月；系统逐笔读取原始交易时间，不会把整份账单统一记到上传当天。导入后请检查待确认流水。</div>
+<input type="file" id="csvFile" accept=".xlsx,.xls,.csv,.txt">
 <div class="small" id="importMsg" style="margin-top:8px"></div>
 </div>
 <div class="card"><h2 style="margin-top:0">流水记录</h2><div class="formgrid"><select id="filterType" onchange="renderTransactions()"><option value="all">全部收支</option><option value="expense">支出</option><option value="income">收入</option></select><select id="filterPlatform" onchange="renderTransactions()"><option value="all">全部平台</option><option>支付宝</option><option>微信</option><option>手动</option></select></div><div id="txList"></div></div>
@@ -91,6 +91,7 @@ progress{width:100%;height:8px}
 </div>
 <footer><div class="actions"><button class="navbtn active" data-nav="home" onclick="showTab('home')"><span class="ico">⌂</span>首页</button><button class="navbtn" data-nav="transactions" onclick="showTab('transactions')"><span class="ico">≡</span>流水</button><button class="navbtn" data-nav="reports" onclick="showTab('reports')"><span class="ico">▥</span>报告</button><button class="navbtn" data-nav="settings" onclick="showTab('settings')"><span class="ico">⚙</span>设置</button></div></footer>
 <span id="footerPending" class="hidden">0</span><div id="modalRoot"></div>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 const CATS=['餐饮','交通','购物','学习','娱乐','日用','医疗','住房','旅行','家教收入','奖学金','兼职收入','转账/充值','退款','其他'];
 let db=JSON.parse(localStorage.getItem('ledger_db')||'{"tx":[],"goal":0,"assets":[],"settings":{"time":"21:00","day":"0"}}');db.assets=db.assets||[];
@@ -103,8 +104,56 @@ function classify(s,dir){s=(s||'').toLowerCase();if(/餐|饭|咖啡|奶茶|外�
 function parseCSV(text){let rows=[],row=[],v='',q=false;for(let i=0;i<text.length;i++){let c=text[i];if(c=='"'&&q&&text[i+1]=='"'){v+='"';i++}else if(c=='"')q=!q;else if(c==','&&!q){row.push(v);v=''}else if((c=='\n'||c=='\r')&&!q){if(c=='\r'&&text[i+1]=='\n')i++;row.push(v);if(row.some(x=>x.trim()))rows.push(row);row=[];v=''}else v+=c}row.push(v);if(row.some(x=>x.trim()))rows.push(row);return rows}
 function normHeader(h){return (h||'').replace(/\s/g,'').replace(/[（）()]/g,'').toLowerCase()}
 function findCol(headers,keys){return headers.findIndex(h=>keys.some(k=>normHeader(h).includes(normHeader(k))))}
-function importCSV(file){let reader=new FileReader();reader.onload=()=>{try{let raw=String(reader.result).replace(/^\ufeff/,'');let rows=parseCSV(raw);let hi=rows.findIndex(r=>r.some(x=>/交易时间|创建时间|金额|收支类型|收\/支/.test(x)));if(hi<0)hi=0;let h=rows[hi];let ti=findCol(h,['交易时间','创建时间','支付时间','时间']);let ai=findCol(h,['金额','金额(元)','订单金额']);let di=findCol(h,['收/支','收支类型','收支']);let si=findCol(h,['商品说明','交易说明','商品名称','备注','交易对方']);let sti=findCol(h,['交易状态','状态']);let added=0,skipped=0;for(let r of rows.slice(hi+1)){let amount=Number(String(r[ai]||'').replace(/[¥￥,\s]/g,''));if(!isFinite(amount)||amount<=0)continue;let desc=(si>=0?r[si]:'')||'导入交易';let direction=(di>=0?r[di]:'').trim();let status=sti>=0?r[sti]:'';if(/失败|关闭|取消/.test(status))continue;let type=/收入|收/.test(direction)?'income':/支出|付/.test(direction)?'expense':(/退款/.test(desc)?'income':'expense');let date=(ti>=0?r[ti]:'');let platform=/微信|财付通/.test(raw.slice(0,1000))?'微信':'支付宝';let key=[platform,date,amount,desc].join('|');if(db.tx.some(t=>t.key===key)){skipped++;continue}const party=extractCounterparty(desc,type);db.tx.push({id:Date.now()+Math.random(),key,date:date||new Date().toISOString().slice(0,10),desc,counterparty:party.name,counterpartyRole:party.role,amount,type,platform,category:classify(desc,type),confirmed:false,status}) ;added++}save();document.getElementById('importMsg').textContent=`导入 ${added} 笔，疑似重复 ${skipped} 笔已跳过。请检查并确认分类。`;openReview()}catch(e){document.getElementById('importMsg').textContent='读取失败：请确认是支付宝或微信导出的 CSV 文件。'}};reader.readAsText(file,'UTF-8')}
-document.getElementById('csvFile').addEventListener('change',e=>{if(e.target.files[0])importCSV(e.target.files[0])});
+function parseDateValue(value){
+ if(value instanceof Date&&!isNaN(value))return formatLocalDate(value);
+ let s=String(value??'').trim();if(!s)return '';
+ // Excel serial date (1900 date system)
+ if(/^\d+(\.\d+)?$/.test(s)&&Number(s)>20000&&Number(s)<80000){let d=new Date(Date.UTC(1899,11,30)+Number(s)*86400000);return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')} ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}:${String(d.getUTCSeconds()).padStart(2,'0')}`}
+ let m=s.match(/(20\d{2})[年\/-](\d{1,2})[月\/-](\d{1,2})日?(?:\s*(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+ if(m)return `${m[1]}-${String(+m[2]).padStart(2,'0')}-${String(+m[3]).padStart(2,'0')} ${String(+(m[4]||0)).padStart(2,'0')}:${String(+(m[5]||0)).padStart(2,'0')}:${String(+(m[6]||0)).padStart(2,'0')}`;
+ let d=new Date(s);return isNaN(d)?'':formatLocalDate(d);
+}
+function formatLocalDate(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`}
+function cleanAmount(v){let s=String(v??'').replace(/[¥￥,\s]/g,'').replace(/[()]/g,'');let n=Number(s);return Number.isFinite(n)?Math.abs(n):NaN}
+function headerIndex(rows){return rows.findIndex(r=>r.some(x=>/交易时间|创建时间|支付时间/.test(String(x)))&&r.some(x=>/金额/.test(String(x))))}
+function importRows(rows,fileName){
+ let hi=headerIndex(rows);if(hi<0)throw new Error('找不到包含“交易时间”和“金额”的表头行');
+ let h=rows[hi].map(x=>String(x??'').trim());
+ let ti=findCol(h,['交易时间','创建时间','支付时间']);let ai=findCol(h,['金额(元)','金额','订单金额']);
+ let di=findCol(h,['收/支','收支类型','收支']);let partyI=findCol(h,['交易对方','对方']);
+ let descI=findCol(h,['商品说明','交易说明','商品名称','备注']);let sti=findCol(h,['交易状态','当前状态','状态']);
+ if(ti<0||ai<0)throw new Error('账单缺少交易时间或金额字段');
+ let sourceText=rows.slice(0,hi+1).flat().join(' ');let platform=/微信|财付通/.test(fileName+' '+sourceText)?'微信':/支付宝/.test(fileName+' '+sourceText)?'支付宝':(/商品说明|收\/支/.test(h.join(' '))?'支付宝':'微信');
+ let added=0,skipped=0,noDate=0,bad=0,dates=[];
+ for(let r of rows.slice(hi+1)){
+  if(!r||!r.some(x=>String(x??'').trim()))continue;
+  let amount=cleanAmount(r[ai]);if(!Number.isFinite(amount)||amount<=0){bad++;continue}
+  let date=parseDateValue(r[ti]);if(!date){noDate++;continue}
+  let desc=(descI>=0?String(r[descI]??'').trim():'')||'导入交易';
+  let counterparty=(partyI>=0?String(r[partyI]??'').trim():'')||desc;
+  let direction=(di>=0?String(r[di]??'').trim():'');let status=sti>=0?String(r[sti]??'').trim():'';
+  if(/失败|关闭|取消|未支付|已撤销/.test(status)){skipped++;continue}
+  let type=/收入|收款|转入/.test(direction)?'income':/支出|付款|转出/.test(direction)?'expense':(/退款/.test(desc+' '+status)?'income':'expense');
+  let key=[platform,date,amount,counterparty,desc].join('|');
+  if(db.tx.some(t=>t.key===key)){skipped++;continue}
+  const party=extractCounterparty(counterparty,type);
+  db.tx.push({id:Date.now()+Math.random(),key,date,desc,counterparty:party.name||counterparty,counterpartyRole:party.role,amount,type,platform,category:classify(desc+' '+counterparty,type),confirmed:false,status});
+  added++;dates.push(date.slice(0,10));
+ }
+ save();
+ let range=dates.length?`${dates.reduce((a,b)=>a<b?a:b)} 至 ${dates.reduce((a,b)=>a>b?a:b)}`:'未新增有效流水';
+ document.getElementById('importMsg').textContent=`${platform}账单导入完成：新增 ${added} 笔，重复/无效状态跳过 ${skipped} 笔，缺少有效日期 ${noDate} 笔，金额无效 ${bad} 笔。日期范围：${range}。所有交易按账单各自的交易时间入账，请到待确认列表核对。`;
+ openReview();
+}
+function importStatement(file){
+ const name=file.name||'';const ext=name.split('.').pop().toLowerCase();
+ if(ext==='xlsx'||ext==='xls'){
+  if(!window.XLSX){document.getElementById('importMsg').textContent='Excel 解析组件尚未加载，请保持网络连接后刷新页面重试。';return}
+  const reader=new FileReader();reader.onload=()=>{try{const wb=XLSX.read(reader.result,{type:'array',cellDates:true});let all=[];for(const sn of wb.SheetNames){const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:''});if(headerIndex(rows)>=0){all=rows;break}}if(!all.length)throw new Error('Excel中没有找到交易明细表');importRows(all,name)}catch(e){document.getElementById('importMsg').textContent='Excel读取失败：'+e.message}};reader.readAsArrayBuffer(file);return;
+ }
+ const reader=new FileReader();reader.onload=()=>{try{let bytes=new Uint8Array(reader.result),raw='';try{raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{raw=new TextDecoder('gb18030').decode(bytes)}raw=raw.replace(/^\ufeff/,'');importRows(parseCSV(raw),name)}catch(e){document.getElementById('importMsg').textContent='CSV读取失败：'+e.message}};reader.readAsArrayBuffer(file);
+}
+document.getElementById('csvFile').addEventListener('change',e=>{if(e.target.files[0])importStatement(e.target.files[0])});
 function sum(arr,type){return arr.filter(t=>!type||t.type===type).reduce((s,t)=>s+t.amount,0)}
 function render(){let now=new Date(),yesterday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1),ymd=yesterday.getFullYear()+'-'+String(yesterday.getMonth()+1).padStart(2,'0')+'-'+String(yesterday.getDate()).padStart(2,'0');let y=db.tx.filter(t=>t.confirmed&&String(t.date||'').slice(0,10)===ymd);document.getElementById('yIncome').textContent=money(sum(y,'income'));document.getElementById('yExpense').textContent=money(sum(y,'expense'));let m=db.tx.filter(t=>t.confirmed&&new Date(t.date)>=monthStart());let exp=sum(m,'expense');let p=db.tx.filter(t=>!t.confirmed).length;document.getElementById('pendingCount').textContent=p;document.getElementById('footerPending').textContent=p;
 let recent=[...db.tx].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,5);document.getElementById('recent').innerHTML=recent.length?recent.map(txHTML).join(''):'<div class="empty">还没有流水，先导入一份账单吧。</div>';
