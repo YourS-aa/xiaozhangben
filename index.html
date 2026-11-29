@@ -2,33 +2,33 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#182a3a"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d1728"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>小账本 · 个人财务</title>
+<title>Yours-ledger · Personal Finance</title>
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{--bg:#f3f5f7;--card:#fff;--ink:#172635;--muted:#718096;--line:#e8edf1;--accent:#1d6b63;--red:#c65c52;--green:#27866c}
+:root{--bg:#080d18;--card:#111b2b;--ink:#edf4ff;--muted:#91a1b8;--line:#243249;--accent:#2878e5;--red:#f06464;--green:#35c98a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-header{background:#182a3a;color:white;padding:22px 18px 18px;border-radius:0 0 22px 22px}
+header{background:#0d1728;color:white;padding:22px 18px 18px;border-bottom:1px solid #22334e}
 .top{display:flex;justify-content:space-between;align-items:center}.brand{font-size:20px;font-weight:750}.sub{color:#b9c7d2;font-size:12px;margin-top:4px}
 .wrap{max-width:760px;margin:auto;padding:14px 14px 90px}
-.tabs{display:flex;gap:8px;margin:14px 0}.tab{border:0;background:#e6ecef;color:#405363;padding:10px 14px;border-radius:20px;font-weight:650}.tab.active{background:#182a3a;color:white}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.card{background:var(--card);border-radius:16px;padding:15px;box-shadow:0 2px 10px #1b34400a;margin-bottom:11px}
+.tabs{display:none}.tab{display:none}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.card{background:var(--card);border:1px solid #1e2c42;border-radius:17px;padding:15px;box-shadow:0 8px 24px #0003;margin-bottom:12px}
 .label{color:var(--muted);font-size:12px}.num{font-size:24px;font-weight:750;margin-top:7px}.income{color:var(--green)}.expense{color:var(--red)}
 h2{font-size:17px;margin:18px 2px 10px}.row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
-.small{font-size:12px;color:var(--muted)}.pill{font-size:11px;background:#edf3f2;color:#35665f;padding:4px 8px;border-radius:20px}
+.small{font-size:12px;color:var(--muted)}.pill{font-size:11px;background:#20364a;color:#a9c8e8;padding:4px 8px;border-radius:20px}
 button,.btn{cursor:pointer;border:0;border-radius:12px;padding:11px 13px;background:var(--accent);color:white;font-weight:650}
-button.secondary,.btn.secondary{background:#edf1f3;color:#314453}button.danger{background:#fff0ee;color:#a63e36}
-input,select{width:100%;padding:11px;border:1px solid #dce4e9;border-radius:10px;background:white;color:var(--ink);font:inherit}
+button.secondary,.btn.secondary{background:#24344d;color:#dce9fb}button.danger{background:#48252c;color:#ffaaaa}
+input,select{width:100%;padding:11px;border:1px solid #30415d;border-radius:10px;background:#0b1422;color:var(--ink);font:inherit}
 .formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.full{grid-column:1/-1}
 .actions{display:flex;gap:8px;flex-wrap:wrap}.actions>*{flex:1}
 .hidden{display:none!important}.muted{color:var(--muted)}.empty{text-align:center;padding:28px;color:var(--muted)}
 .modalback{position:fixed;inset:0;background:#0d1d2c88;display:flex;align-items:flex-end;justify-content:center;z-index:10}
-.modal{background:white;width:min(100%,600px);padding:20px;border-radius:22px 22px 0 0;max-height:85vh;overflow:auto}
+.modal{background:#111b2b;color:var(--ink);width:min(100%,600px);padding:20px;border-radius:22px 22px 0 0;max-height:85vh;overflow:auto}
 .modal h2{margin-top:0}.txname{font-weight:650}.money{font-weight:750;white-space:nowrap}
-footer{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:5}
-footer .actions{width:min(730px,100%)}
-.notice{background:#fff7e5;color:#79551a;border-radius:12px;padding:12px;font-size:13px;line-height:1.5;margin:10px 0}
+footer{position:fixed;bottom:0;left:0;right:0;background:#0b1321f5;border-top:1px solid #263650;padding:7px 10px calc(7px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:5;backdrop-filter:blur(16px)}
+footer .actions{width:min(730px,100%);display:grid;grid-template-columns:repeat(4,1fr);gap:4px}footer .navbtn{background:transparent;color:#8798b1;border-radius:10px;padding:7px 2px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px}footer .navbtn .ico{font-size:19px;line-height:1.1}footer .navbtn.active{color:#60a5fa;background:#172945}
+.notice{background:#352f22;color:#f1d28b;border-radius:12px;padding:12px;font-size:13px;line-height:1.5;margin:10px 0}
 progress{width:100%;height:8px}
 
 .pie-wrap{display:grid;grid-template-columns:minmax(150px,210px) 1fr;gap:14px;align-items:center;margin-top:12px}
@@ -37,31 +37,30 @@ progress{width:100%;height:8px}
 .pie-item{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:7px;align-items:center;font-size:12px}
 .pie-dot{width:10px;height:10px;border-radius:3px}
 .pie-name{overflow-wrap:anywhere;color:var(--ink)}.pie-value{color:var(--muted);white-space:nowrap}
-.chart-empty{padding:22px 8px;text-align:center;color:var(--muted);font-size:13px;background:#f7f9fa;border-radius:12px;margin-top:12px}
+.chart-empty{padding:22px 8px;text-align:center;color:var(--muted);font-size:13px;background:#0c1524;border-radius:12px;margin-top:12px}
 @media(max-width:420px){.pie-wrap{grid-template-columns:1fr}.pie-svg{max-width:190px}.pie-legend{grid-template-columns:1fr 1fr;gap:8px}}
 
 </style></head>
 <body>
-<header><div class="top"><div><div class="brand">小账本</div><div class="sub">你的收支、资产与储蓄目标</div></div><div class="pill" style="background:#294653;color:#d9e7ed">本地优先</div></div></header>
+<header><div class="top"><div><div class="brand">Yours-ledger</div><div class="sub">Your money, clearly.</div></div><div class="pill" style="background:#294653;color:#d9e7ed">本地优先</div></div></header>
 <div class="wrap">
 <div class="tabs"><button class="tab active" data-tab="home">总览</button><button class="tab" data-tab="transactions">流水</button><button class="tab" data-tab="reports">报告</button><button class="tab" data-tab="settings">设置</button></div>
 <section id="home">
-<div class="card" style="background:#182a3a;color:white"><div class="label" style="color:#b9c7d2">当前总资产</div><div class="num" id="totalAssets" style="font-size:30px">¥0.00</div><div class="small" style="color:#c2d0da;margin-top:5px">按你手动维护的账户余额汇总，不等于实时同步余额</div><button class="secondary" style="margin-top:12px" onclick="showTab('settings');document.getElementById('assetEditor').scrollIntoView({behavior:'smooth'})">管理资产账户</button></div>
 <div class="grid">
-<div class="card"><div class="label">本月收入</div><div class="num income" id="mIncome">¥0.00</div></div>
-<div class="card"><div class="label">本月支出</div><div class="num expense" id="mExpense">¥0.00</div></div>
-<div class="card"><div class="label">本月结余</div><div class="num" id="mNet">¥0.00</div></div>
-<div class="card"><div class="label">待确认分类</div><div class="num" id="pendingCount">0</div></div>
+<div class="card"><div class="label">昨日收入</div><div class="num income" id="yIncome">¥0.00</div></div>
+<div class="card"><div class="label">昨日支出</div><div class="num expense" id="yExpense">¥0.00</div></div>
 </div>
-<div class="notice">安全说明：目前不能直接读取支付宝/微信个人账单。请从两个官方 App 导出账单，再在这里导入；不需要提供账号、密码或支付验证码。导入和分类数据默认只保存在本机浏览器。</div>
+<div class="card"><div class="top"><strong>待确认分类</strong><strong id="pendingCount">0</strong></div><div class="small" style="margin-top:6px">导入或识别的账单请及时核对。</div><button class="secondary" style="margin-top:10px" onclick="openReview()">去确认</button></div>
+<div class="notice">安全说明：账单数据默认只保存在本机浏览器，请勿向他人提供账号、密码或支付验证码。</div>
 <div class="card"><div class="top"><strong>最近流水</strong><button class="secondary" onclick="showTab('transactions')">查看全部</button></div><div id="recent"></div></div>
 <div class="card"><strong>本月支出分类</strong><div id="categorySummary" class="small" style="margin-top:12px">暂无数据</div></div>
+<div class="card" style="background:linear-gradient(145deg,#142844,#101a2b);border-color:#2d4b73"><div class="label">当前总资产</div><div class="num" id="totalAssets" style="font-size:30px">¥0.00</div><div class="small" style="margin-top:5px">按手动维护的账户余额汇总</div><button class="secondary" style="margin-top:12px" onclick="showTab('settings');document.getElementById('assetEditor').scrollIntoView({behavior:'smooth'})">管理资产账户</button></div>
 </section>
 <section id="transactions" class="hidden">
 
 <div class="card">
 <h2 style="margin-top:0">每日截图记账</h2>
-<div class="small" style="line-height:1.65;margin-bottom:10px">每天晚上上传支付宝、微信各一张「交易明细列表」截图。系统尝试识别截图中<strong>今天</strong>的交易，旧日期自动跳过；识别结果先进入待确认列表，不会直接当作准确账目。</div>
+<div class="small" style="line-height:1.65;margin-bottom:10px">每天晚上上传支付宝、微信的「交易明细列表」截图。系统识别收支方向、金额和交易对象；识别结果先进入待确认列表，请核对后再保存。</div>
 <div class="formgrid">
 <label class="small">支付宝截图<input id="alipayShot" type="file" accept="image/*"></label>
 <label class="small">微信截图<input id="wechatShot" type="file" accept="image/*"></label>
@@ -90,8 +89,8 @@ progress{width:100%;height:8px}
 <div class="card"><h2 style="margin-top:0">导账入口说明</h2><p class="small" style="line-height:1.8">支付宝：打开「我的 → 账单」，在账单页面的更多/导出入口申请个人账单。<br>微信：打开「我 → 服务 → 钱包 → 账单 → … → 下载账单」。菜单可能随版本变化。请只在官方 App 内操作。</p></div>
 </section>
 </div>
-<footer><div class="actions"><button onclick="showTab('transactions');document.getElementById('csvFile').click()">导入账单</button><button class="secondary" onclick="openReview()">确认分类 <span id="footerPending">0</span></button></div></footer>
-<div id="modalRoot"></div>
+<footer><div class="actions"><button class="navbtn active" data-nav="home" onclick="showTab('home')"><span class="ico">⌂</span>首页</button><button class="navbtn" data-nav="transactions" onclick="showTab('transactions')"><span class="ico">≡</span>流水</button><button class="navbtn" data-nav="reports" onclick="showTab('reports')"><span class="ico">▥</span>报告</button><button class="navbtn" data-nav="settings" onclick="showTab('settings')"><span class="ico">⚙</span>设置</button></div></footer>
+<span id="footerPending" class="hidden">0</span><div id="modalRoot"></div>
 <script>
 const CATS=['餐饮','交通','购物','学习','娱乐','日用','医疗','住房','旅行','家教收入','奖学金','兼职收入','转账/充值','退款','其他'];
 let db=JSON.parse(localStorage.getItem('ledger_db')||'{"tx":[],"goal":0,"assets":[],"settings":{"time":"21:00","day":"0"}}');db.assets=db.assets||[];
@@ -107,7 +106,7 @@ function findCol(headers,keys){return headers.findIndex(h=>keys.some(k=>normHead
 function importCSV(file){let reader=new FileReader();reader.onload=()=>{try{let raw=String(reader.result).replace(/^\ufeff/,'');let rows=parseCSV(raw);let hi=rows.findIndex(r=>r.some(x=>/交易时间|创建时间|金额|收支类型|收\/支/.test(x)));if(hi<0)hi=0;let h=rows[hi];let ti=findCol(h,['交易时间','创建时间','支付时间','时间']);let ai=findCol(h,['金额','金额(元)','订单金额']);let di=findCol(h,['收/支','收支类型','收支']);let si=findCol(h,['商品说明','交易说明','商品名称','备注','交易对方']);let sti=findCol(h,['交易状态','状态']);let added=0,skipped=0;for(let r of rows.slice(hi+1)){let amount=Number(String(r[ai]||'').replace(/[¥￥,\s]/g,''));if(!isFinite(amount)||amount<=0)continue;let desc=(si>=0?r[si]:'')||'导入交易';let direction=(di>=0?r[di]:'').trim();let status=sti>=0?r[sti]:'';if(/失败|关闭|取消/.test(status))continue;let type=/收入|收/.test(direction)?'income':/支出|付/.test(direction)?'expense':(/退款/.test(desc)?'income':'expense');let date=(ti>=0?r[ti]:'');let platform=/微信|财付通/.test(raw.slice(0,1000))?'微信':'支付宝';let key=[platform,date,amount,desc].join('|');if(db.tx.some(t=>t.key===key)){skipped++;continue}const party=extractCounterparty(desc,type);db.tx.push({id:Date.now()+Math.random(),key,date:date||new Date().toISOString().slice(0,10),desc,counterparty:party.name,counterpartyRole:party.role,amount,type,platform,category:classify(desc,type),confirmed:false,status}) ;added++}save();document.getElementById('importMsg').textContent=`导入 ${added} 笔，疑似重复 ${skipped} 笔已跳过。请检查并确认分类。`;openReview()}catch(e){document.getElementById('importMsg').textContent='读取失败：请确认是支付宝或微信导出的 CSV 文件。'}};reader.readAsText(file,'UTF-8')}
 document.getElementById('csvFile').addEventListener('change',e=>{if(e.target.files[0])importCSV(e.target.files[0])});
 function sum(arr,type){return arr.filter(t=>!type||t.type===type).reduce((s,t)=>s+t.amount,0)}
-function render(){let now=new Date(),m=db.tx.filter(t=>t.confirmed&&new Date(t.date)>=monthStart());let inc=sum(m,'income'),exp=sum(m,'expense');document.getElementById('mIncome').textContent=money(inc);document.getElementById('mExpense').textContent=money(exp);document.getElementById('mNet').textContent=money(inc-exp);let p=db.tx.filter(t=>!t.confirmed).length;document.getElementById('pendingCount').textContent=p;document.getElementById('footerPending').textContent=p;
+function render(){let now=new Date(),yesterday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1),ymd=yesterday.getFullYear()+'-'+String(yesterday.getMonth()+1).padStart(2,'0')+'-'+String(yesterday.getDate()).padStart(2,'0');let y=db.tx.filter(t=>t.confirmed&&String(t.date||'').slice(0,10)===ymd);document.getElementById('yIncome').textContent=money(sum(y,'income'));document.getElementById('yExpense').textContent=money(sum(y,'expense'));let m=db.tx.filter(t=>t.confirmed&&new Date(t.date)>=monthStart());let exp=sum(m,'expense');let p=db.tx.filter(t=>!t.confirmed).length;document.getElementById('pendingCount').textContent=p;document.getElementById('footerPending').textContent=p;
 let recent=[...db.tx].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,5);document.getElementById('recent').innerHTML=recent.length?recent.map(txHTML).join(''):'<div class="empty">还没有流水，先导入一份账单吧。</div>';
 let cats={};m.filter(t=>t.type==='expense').forEach(t=>cats[t.category]=(cats[t.category]||0)+t.amount);document.getElementById('categorySummary').innerHTML=Object.keys(cats).length?Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k}　${money(v)}　(${exp?Math.round(v/exp*100):0}%)`).join('<br>'):'暂无数据';
 renderTransactions();renderReport();renderAssets();document.getElementById('remindTime').value=db.settings.time;document.getElementById('reportDay').value=db.settings.day}
@@ -129,14 +128,14 @@ function renderPie(targetId,entries){let target=document.getElementById(targetId
  // Keep the chart readable: show the five largest categories and combine the rest.
  let shown=entries.slice(0,5),rest=entries.slice(5).reduce((n,x)=>n+x[1],0);if(rest>0)shown.push(['其他类别',rest]);
  let total=shown.reduce((n,x)=>n+x[1],0),colors=['#3b82a0','#e39a45','#56a58c','#8d7ab8','#d46e68','#8b9aa7'];let angle=-Math.PI/2,paths='';
- shown.forEach(([name,val],idx)=>{let sweep=val/total*Math.PI*2;if(sweep>=Math.PI*2-.00001){paths+=`<circle cx="110" cy="110" r="98" fill="${colors[idx%colors.length]}"/>`;angle+=sweep;return}let end=angle+sweep,x1=110+98*Math.cos(angle),y1=110+98*Math.sin(angle),x2=110+98*Math.cos(end),y2=110+98*Math.sin(end),large=sweep>Math.PI?1:0;paths+=`<path d="M110 110 L${x1.toFixed(3)} ${y1.toFixed(3)} A98 98 0 ${large} 1 ${x2.toFixed(3)} ${y2.toFixed(3)} Z" fill="${colors[idx%colors.length]}" stroke="#fff" stroke-width="1.5"/>`;angle=end});
+ shown.forEach(([name,val],idx)=>{let sweep=val/total*Math.PI*2;if(sweep>=Math.PI*2-.00001){paths+=`<circle cx="110" cy="110" r="98" fill="${colors[idx%colors.length]}"/>`;angle+=sweep;return}let end=angle+sweep,x1=110+98*Math.cos(angle),y1=110+98*Math.sin(angle),x2=110+98*Math.cos(end),y2=110+98*Math.sin(end),large=sweep>Math.PI?1:0;paths+=`<path d="M110 110 L${x1.toFixed(3)} ${y1.toFixed(3)} A98 98 0 ${large} 1 ${x2.toFixed(3)} ${y2.toFixed(3)} Z" fill="${colors[idx%colors.length]}" stroke="#111b2b" stroke-width="1.5"/>`;angle=end});
  let legend=shown.map(([name,val],idx)=>`<div class="pie-item"><span class="pie-dot" style="background:${colors[idx%colors.length]}"></span><span class="pie-name">${esc(name)}</span><span class="pie-value">${money(val)} · ${Math.round(val/total*100)}%</span></div>`).join('');
- target.innerHTML=`<div class="pie-wrap"><svg class="pie-svg" viewBox="0 0 220 220" role="img" aria-label="支出分类饼状图">${paths}<circle cx="110" cy="110" r="48" fill="#fff"/><text x="110" y="105" text-anchor="middle" font-size="11" fill="#718096">总支出</text><text x="110" y="126" text-anchor="middle" font-size="16" font-weight="700" fill="#172635">${money(total)}</text></svg><div class="pie-legend">${legend}</div></div>`}
+ target.innerHTML=`<div class="pie-wrap"><svg class="pie-svg" viewBox="0 0 220 220" role="img" aria-label="支出分类饼状图">${paths}<circle cx="110" cy="110" r="48" fill="#111b2b"/><text x="110" y="105" text-anchor="middle" font-size="11" fill="#718096">总支出</text><text x="110" y="126" text-anchor="middle" font-size="16" font-weight="700" fill="#edf4ff">${money(total)}</text></svg><div class="pie-legend">${legend}</div></div>`}
 function renderReport(){let s=weekStart(),e=new Date(s);e.setDate(e.getDate()+7);let a=db.tx.filter(t=>t.confirmed&&new Date(t.date)>=s&&new Date(t.date)<e);document.getElementById('weekRange').textContent=`${s.toLocaleDateString()} — ${new Date(e-1).toLocaleDateString()}`;let i=sum(a,'income'),o=sum(a,'expense');document.getElementById('wIncome').textContent=money(i);document.getElementById('wExpense').textContent=money(o);document.getElementById('wNet').textContent=money(i-o);let wc=categoryTotals(a);renderPie('weekPie',wc);document.getElementById('weekCategories').innerHTML=wc.map(([k,v])=>`${esc(k)}：${money(v)}`).join('<br>')||'本周暂无支出数据';
  let ms=monthStart(),me=new Date(ms.getFullYear(),ms.getMonth()+1,1),m=db.tx.filter(t=>t.confirmed&&new Date(t.date)>=ms&&new Date(t.date)<me);let mi=sum(m,'income'),mo=sum(m,'expense');document.getElementById('monthRange').textContent=`${ms.getFullYear()}年${ms.getMonth()+1}月`;document.getElementById('monthIncome').textContent=money(mi);document.getElementById('monthExpense').textContent=money(mo);document.getElementById('monthNet').textContent=money(mi-mo);let mc=categoryTotals(m);renderPie('monthPie',mc);document.getElementById('monthCategories').innerHTML=mc.map(([k,v])=>`${esc(k)}：${money(v)}`).join('<br>')||'本月暂无支出数据';
  document.getElementById('goalInput').value=db.goal||'';document.getElementById('goalText').textContent=db.goal?`目标：${money(db.goal)}；本月结余：${money(mi-mo)}`:'尚未设置目标'}
 function saveGoal(){db.goal=Number(document.getElementById('goalInput').value)||0;save()}
-function showTab(tab){document.querySelectorAll('section').forEach(s=>s.classList.add('hidden'));document.getElementById(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='transactions')renderTransactions()}
+function showTab(tab){document.querySelectorAll('section').forEach(s=>s.classList.add('hidden'));document.getElementById(tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.nav===tab));window.scrollTo({top:0,behavior:'instant'});if(tab==='transactions')renderTransactions()}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function saveSettings(){db.settings.time=document.getElementById('remindTime').value;db.settings.day=document.getElementById('reportDay').value;save();document.getElementById('notifyStatus').textContent='设置已保存。'}
 async function enableNotifications(){if(!('Notification'in window)){alert('当前浏览器不支持通知');return}let p=await Notification.requestPermission();document.getElementById('notifyStatus').textContent=p==='granted'?'通知权限已开启。请保持网页/PWA运行以触发本地提醒。':'未获得通知权限。'}
