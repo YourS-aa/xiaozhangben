@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yours-ledger-v12';
+const CACHE_NAME = 'yours-ledger-v13';
 const CORE = ['./', './index.html', './manifest.webmanifest'];
 
 self.addEventListener('install', event => {
